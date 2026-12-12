@@ -23,6 +23,18 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 class CongressApiClientTest
 {
     @Test
+    void requiresAnApiKeyOnlyWhenFetchingSourceRecords()
+    {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        CongressApiClient client = new CongressApiClient("", builder);
+
+        assertThrows(IllegalStateException.class, () -> client.fetchMembers(0));
+        assertThrows(IllegalStateException.class, () -> client.fetchDetailMember("DEV_DETAIL001"));
+        server.verify();
+    }
+
+    @Test
     void rejectsMissingMemberDetails()
     {
         for (String body : List.of("", "null", "{}", "{\"member\":null}"))

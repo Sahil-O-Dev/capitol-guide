@@ -89,14 +89,17 @@ test('distinguishes an unavailable list from a successful empty result and retri
   await expect(page.getByRole('status')).toContainText('No members')
 })
 
-test('opens the state index on mobile and keeps the layout within the viewport', async ({
+test('switches between the map and results on mobile without overflowing the viewport', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 375, height: 812 })
   await page.route('**/api/members?*', (route) => route.fulfill({ json: [] }))
   await page.goto('/')
-  await page.getByText('A — F', { exact: true }).click()
-  await page.getByRole('button', { name: 'Alaska' }).click()
+  await page.getByLabel('State or territory').selectOption('Alaska')
+  await expect(page.locator('svg.us-map')).toHaveCount(0)
+  await page.getByRole('button', { name: '← Map' }).click()
+  await expect(page.locator('svg.us-map')).toBeVisible()
+  await page.getByLabel('State or territory').selectOption('Alaska')
   await expect(page.getByLabel('State or territory')).toHaveValue('Alaska')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,

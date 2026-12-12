@@ -19,7 +19,7 @@ public class CongressApiClient
     private final String apiKey;
     private final RestClient restClient;
 
-    public CongressApiClient(@Value("${CONGRESS_API_KEY}") String apiKey, RestClient.Builder builder)
+    public CongressApiClient(@Value("${CONGRESS_API_KEY:}") String apiKey, RestClient.Builder builder)
     {
         this.apiKey = apiKey;
         this.restClient = builder
@@ -27,11 +27,20 @@ public class CongressApiClient
                 .build();
     }
 
+    private String requireApiKey()
+    {
+        if (apiKey == null || apiKey.isBlank())
+        {
+            throw new IllegalStateException("Set CONGRESS_API_KEY before fetching records from Congress.gov");
+        }
+        return apiKey;
+    }
+
     public MemberListResponseDto fetchMembers(int offset)
     {
         return restClient.get()
                 .uri("/member?currentMember=true&format=json&limit={limit}&offset={offset}", PAGE_SIZE, offset)
-                .header("X-Api-Key", apiKey)
+                .header("X-Api-Key", requireApiKey())
                 .retrieve()
                 .body(MemberListResponseDto.class);
     }
@@ -57,7 +66,7 @@ public class CongressApiClient
 
         MemberDetailResponseDto response = restClient.get()
                 .uri("https://api.congress.gov/v3/member/{bioguideId}?format=json", bioguideId)
-                .header("X-Api-Key", apiKey)
+                .header("X-Api-Key", requireApiKey())
                 .retrieve()
                 .body(MemberDetailResponseDto.class);
 

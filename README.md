@@ -6,10 +6,13 @@ Explore congressional delegations on an interactive U.S. map, switch between the
 
 ## Run the directory locally
 
-1. Set up PostgreSQL as described under **Local database requirements** and import members once using **Import congressional members** below.
-2. For ordinary browsing, start the backend from `backend/` with Java 21, `DB_PASSWORD` and `CONGRESS_API_KEY` set. Run `./mvnw spring-boot:run` with the import profile disabled. The API listens on port 8080.
-3. In a second terminal, open `frontend/`. With Node.js 22.12+ from the 22.x line or a newer supported LTS release, run `npm ci` followed by `npm run dev`. Open the local URL Vite prints. Vite forwards requests under `/api` to Spring Boot.
-4. Choose a chamber, then select a state on the map or in the state selector. Open a portrait to see the member’s profile. Switching chambers keeps the selected state.
+Start PostgreSQL with the `capitol_guide` database. On this Mac, open Postgres.app. For a new installation, follow **Local database requirements** and **Import congressional members** below. Existing saved members are ready to browse.
+
+With Java 21 and Node.js 22.12+ installed, run `npm ci` once from `frontend/`. Then run **`npm start`** from that directory on macOS or Linux. Open [Capitol Guide on localhost](http://127.0.0.1:8080/) after Spring reports that it has started. This builds the website and starts one local server for both the page and member requests. Set `DB_PASSWORD` if your database requires a password. Only a live Congress.gov fetch requires `CONGRESS_API_KEY`.
+
+Choose House or Senate and select a state. Its member portraits replace the map. Use the chamber switch to keep browsing the same state, or select **Map** to choose another.
+
+For frontend development with hot reload, start Spring Boot from `backend/` with `./mvnw spring-boot:run`, then run `npm run dev` in `frontend/`. Vite proxies `/api` to port 8080. If a lookup returns HTTP 502, check that PostgreSQL is running and the Spring API responds at [the health endpoint](http://127.0.0.1:8080/api/health).
 
 From `frontend/`, run `npm run lint` and `npm run build` to check the frontend and generate the production files in `dist/`. A deployment must route `/api` on the same origin to the backend. The frontend requires no API key.
 
@@ -69,7 +72,7 @@ The client requests up to 250 summaries per page and advances the offset by 250 
 
 ## Backend tests
 
-From `backend/`, using Java 21, run `./mvnw test` with PostgreSQL running and `DB_PASSWORD` and `CONGRESS_API_KEY` set. Tests do not call Congress.gov; the API key may be a dummy value. Leave `congress-import` and `congress-preview` profiles disabled during tests.
+From `backend/`, using Java 21, run `./mvnw test` with PostgreSQL running and database credentials set as needed. Tests use mocked Congress.gov responses. Leave `congress-import` and `congress-preview` profiles disabled during tests.
 
 Tests cover detail mapping, stable-ID pairing, preparation failures, runner ordering, pagination, database persistence, history filtering/order, and rollback after a database constraint failure. MockMvc controller tests check profile JSON, HTTP 404, empty histories, and the existing list contract. API responses are mocked and test member records are fictional. Most database tests roll back their changes; the transaction-failure test commits a fictional seed record and removes it in cleanup. Prefer a dedicated test database by overriding `SPRING_DATASOURCE_URL` and, if needed, `SPRING_DATASOURCE_USERNAME` and `SPRING_DATASOURCE_PASSWORD`.
 
@@ -82,9 +85,9 @@ The local configuration expects:
 - PostgreSQL at `localhost:5432`
 - A database named `capitol_guide`
 - A login role named `capitol_guide` with permission to connect to the database and create tables in its schema
-- A `DB_PASSWORD` environment variable containing that role's password
+- A `DB_PASSWORD` environment variable containing that role's password when password authentication is configured
 
-Set `DB_PASSWORD` in the environment of whichever process runs the application or integration tests. In IntelliJ, application and test run configurations may need this setting separately. Keep the password out of source control.
+If a password is required, set `DB_PASSWORD` in the environment of whichever process runs the application or integration tests. In IntelliJ, application and test run configurations may need this setting separately. Keep the password out of source control.
 
 Flyway applies versioned SQL migrations when the application starts. Hibernate validates that the resulting schema matches the Java entities.
 

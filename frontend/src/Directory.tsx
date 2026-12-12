@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { places } from './geography'
 import { displayName, districtLabel, HOUSE, useMemberRequest, webUrl } from './members'
 import type { Chamber, Member } from './members'
 
@@ -49,10 +48,12 @@ export function Delegation({
   state,
   chamber,
   directoryUrl,
+  onShowMap,
 }: {
   state: string
   chamber: Chamber
   directoryUrl: string
+  onShowMap: () => void
 }) {
   const query = new URLSearchParams({ state, chamber })
   const { result, retry } = useMemberRequest<Member[]>(`/api/members?${query}`)
@@ -64,22 +65,18 @@ export function Delegation({
         )
       : []
   return (
-    <section className="directory" id="delegation" tabIndex={-1} aria-labelledby="delegation-title">
-      <div className="section-line">
-        <div>
-          <p className="eyebrow">{chamber}</p>
-          <h2 id="delegation-title">{state} delegation</h2>
+    <section className="directory" id="delegation" tabIndex={-1} aria-label="Delegation members">
+      <div className="results-heading">
+        <button className="text-action" onClick={onShowMap}>
+          ← Map
+        </button>
+        <div role="status" className="result-status">
+          {result.status === 'loading' && 'Loading members…'}
+          {result.status === 'ready' &&
+            (members.length
+              ? `${members.length} ${members.length === 1 ? 'member' : 'members'}`
+              : 'No members are listed for this selection in the saved directory.')}
         </div>
-        <a href="#chamber" className="text-action">
-          Change selection ↑
-        </a>
-      </div>
-      <div role="status" className="result-status">
-        {result.status === 'loading' && 'Loading members…'}
-        {result.status === 'ready' &&
-          (members.length
-            ? `${members.length} ${members.length === 1 ? 'member' : 'members'}`
-            : 'No members are listed for this selection in the saved directory.')}
       </div>
       {(result.status === 'error' || result.status === 'missing') && (
         <ErrorNotice retry={retry}>We couldn’t load this delegation. Please try again.</ErrorNotice>
@@ -98,48 +95,8 @@ export function Delegation({
               </span>
               <h3>{displayName(member.name)}</h3>
               <p>{member.partyName}</p>
-              <span className="card-link">
-                View profile <span aria-hidden="true">→</span>
-              </span>
             </div>
           </a>
-        ))}
-      </div>
-    </section>
-  )
-}
-
-const ranges = [
-  ['A', 'F'],
-  ['G', 'M'],
-  ['N', 'S'],
-  ['T', 'W'],
-]
-
-export function StateIndex({ onSelect }: { onSelect: (state: string) => void }) {
-  return (
-    <section className="directory index-section" aria-labelledby="index-title">
-      <div className="section-line">
-        <h2 id="index-title">State index</h2>
-        <span className="muted">Browse alphabetically</span>
-      </div>
-      <div className="index-grid">
-        {ranges.map(([first, last]) => (
-          <details key={first}>
-            <summary>
-              {first} — {last}
-              <span className="expand-mark" aria-hidden="true" />
-            </summary>
-            <ul>
-              {places
-                .filter((name) => name[0] >= first && name[0] <= last)
-                .map((name) => (
-                  <li key={name}>
-                    <button onClick={() => onSelect(name)}>{name}</button>
-                  </li>
-                ))}
-            </ul>
-          </details>
         ))}
       </div>
     </section>
