@@ -47,8 +47,9 @@ function Sources({ back }: { back: string }) {
         <h2>Member directory</h2>
         <div>
           <p>
-            Member profiles, portraits, party affiliations, and service histories come from
-            Congress.gov. The directory reads the most recent records saved by Capitol Guide.
+            Member records and directory thumbnails come from Congress.gov. For a larger profile
+            portrait, Capitol Guide also checks Images of Congress using the member’s Bioguide ID.
+            Each profile credits the displayed photo.
           </p>
           <a className="text-action" href="https://www.congress.gov/members">
             Congress.gov member directory ↗

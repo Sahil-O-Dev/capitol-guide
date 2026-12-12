@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
-import { ErrorNotice, Portrait } from './Directory'
+import { ErrorNotice } from './Directory'
+import Portrait from './Portrait'
 import { displayName, districtLabel, HOUSE, useMemberRequest, webUrl } from './members'
 import type { Profile as ProfileData } from './members'
 
@@ -45,10 +46,7 @@ export default function Profile({ id, back }: { id: string; back: string }) {
       {member && (
         <>
           <div className="profile-hero">
-            <figure>
-              <Portrait member={member} />
-              {member.imageAttribution && <figcaption>{member.imageAttribution}</figcaption>}
-            </figure>
+            <Portrait key={member.bioguideId} member={member} profile />
             <div className="profile-intro">
               <p className="eyebrow">{member.chamber}</p>
               <h1>{name}</h1>

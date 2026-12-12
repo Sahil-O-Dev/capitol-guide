@@ -1,29 +1,6 @@
-import { useState } from 'react'
-import { displayName, districtLabel, HOUSE, useMemberRequest, webUrl } from './members'
+import Portrait from './Portrait'
+import { displayName, districtLabel, HOUSE, useMemberRequest } from './members'
 import type { Chamber, Member } from './members'
-
-export function Portrait({ member }: { member: Member }) {
-  const [failed, setFailed] = useState(false)
-  const url = webUrl(member.imageUrl)
-  if (url && !failed)
-    return (
-      <img
-        className="portrait"
-        src={url}
-        alt={displayName(member.name)}
-        loading="lazy"
-        onError={() => setFailed(true)}
-      />
-    )
-  return (
-    <div className="portrait placeholder" role="img" aria-label="Portrait unavailable">
-      <svg viewBox="0 0 64 68" aria-hidden="true">
-        <circle cx="32" cy="21" r="12" />
-        <path d="M9 61c1-14 10-22 23-22s22 8 23 22Z" />
-      </svg>
-    </div>
-  )
-}
 
 export function ErrorNotice({
   children,

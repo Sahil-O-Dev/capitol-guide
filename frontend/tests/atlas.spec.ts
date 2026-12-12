@@ -127,3 +127,57 @@ test('renders a missing member and recovers from a failed portrait', async ({ pa
   await page.goto('/?state=Virginia')
   await expect(page.getByRole('img', { name: 'Portrait unavailable' })).toBeVisible()
 })
+
+test('uses a full profile portrait and preserves size and credit on fallback', async ({
+  browser,
+}) => {
+  const page = await browser.newPage({
+    deviceScaleFactor: 2,
+    viewport: { width: 1440, height: 900 },
+  })
+  const member = {
+    ...representative,
+    bioguideId: 'Z999999',
+    terms: [],
+    partyHistory: [],
+    imageUrl: 'https://www.congress.gov/img/member/test_200.jpg',
+    imageAttribution: '<a href="https://example.org">Test photographer</a>',
+  }
+  const original = 'https://unitedstates.github.io/images/congress/original/Z999999.jpg'
+  const image = (width: number) => ({
+    contentType: 'image/svg+xml',
+    body: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${width * 1.25}"></svg>`,
+  })
+  let hasCongressOriginal = true
+  let hasOriginal = true
+  let hasThumbnail = true
+  try {
+    await page.route('**/api/members/Z999999', (route) => route.fulfill({ json: member }))
+    await page.route('https://www.congress.gov/img/member/test.jpg', (route) =>
+      route.fulfill(image(hasCongressOriginal ? 700 : 180)),
+    )
+    await page.route(original, (route) => route.fulfill(hasOriginal ? image(800) : { status: 404 }))
+    await page.route(member.imageUrl, (route) =>
+      route.fulfill(hasThumbnail ? image(180) : { status: 404 }),
+    )
+    await page.goto('http://127.0.0.1:4183/?member=Z999999')
+    const portrait = page.locator('.profile-hero img')
+    await expect(portrait).toHaveAttribute('src', 'https://www.congress.gov/img/member/test.jpg')
+    await expect(page.locator('figcaption')).toHaveText('Test photographer')
+    hasCongressOriginal = false
+    await page.reload()
+    await expect(portrait).toHaveAttribute('src', original)
+    await expect(page.locator('figcaption')).toHaveText('Photo via Images of Congress')
+    hasOriginal = false
+    await page.reload()
+    await expect(portrait).toHaveAttribute('src', member.imageUrl)
+    await expect(portrait).toHaveCSS('width', '90px')
+    await expect(page.locator('figcaption')).toHaveText('Test photographer')
+    hasThumbnail = false
+    await page.reload()
+    await expect(page.getByRole('img', { name: 'Portrait unavailable' })).toBeVisible()
+    await expect(page.locator('figcaption')).toHaveCount(0)
+  } finally {
+    await page.close()
+  }
+})

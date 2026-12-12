@@ -305,6 +305,9 @@ button.text-action {
   height: auto;
   border-radius: 5px;
 }
+.profile-hero img.portrait {
+  aspect-ratio: auto;
+}
 figcaption {
   margin-top: 7px;
   font-size: 0.71rem;
