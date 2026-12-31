@@ -6,28 +6,27 @@ import dev.capitolguide.congress.dto.MemberDetailResponseDto;
 import dev.capitolguide.congress.dto.MemberDetailTermDto;
 import dev.capitolguide.congress.dto.PartyHistoryDto;
 import dev.capitolguide.congress.dto.MemberSummaryDto;
+import dev.capitolguide.congress.dto.SponsoredLegislationDto;
 import dev.capitolguide.congress.dto.TermDto;
 import dev.capitolguide.congress.dto.TermListDto;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
-import java.util.List;
+import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-class MemberPreparationTest {
+class MemberPreparationServiceTest {
     private final CongressApiClient client = mock(CongressApiClient.class);
-    private final MemberRepository repository = mock(MemberRepository.class);
-    private final MemberTermRepository termRepository = mock(MemberTermRepository.class);
-    private final MemberPartyHistoryRepository partyRepository = mock(MemberPartyHistoryRepository.class);
-    private final MemberImportService service = new MemberImportService(
-            client, new MemberMapper(), repository, termRepository, partyRepository);
+    private final MemberPreparationService service = new MemberPreparationService(client, new MemberMapper());
 
     @Test
-    void combinesEachSummaryWithItsOwnDetailsWithoutSaving() {
+    void combinesEachSummaryWithItsOwnDetails() {
         when(client.fetchAllMembers()).thenReturn(List.of(summary("DEV001"), summary("DEV002")));
         when(client.fetchDetailMember("DEV001")).thenReturn(detail("DEV001"));
         when(client.fetchDetailMember("DEV002")).thenReturn(detail("DEV002"));
@@ -48,7 +47,6 @@ class MemberPreparationTest {
         }
         assertTrue(prepared.terms().isEmpty());
         assertTrue(prepared.partyHistory().isEmpty());
-        verifyNoInteractions(repository, termRepository, partyRepository);
     }
 
     @Test
@@ -82,7 +80,6 @@ class MemberPreparationTest {
             assertEquals("Fictional Party " + member.getBioguideId(),
                     prepared.partyHistory().get(i).getPartyName());
         }
-        verifyNoInteractions(repository, termRepository, partyRepository);
     }
 
     @Test
@@ -93,7 +90,6 @@ class MemberPreparationTest {
         }
 
         verify(client, never()).fetchDetailMember(any());
-        verifyNoInteractions(repository, termRepository, partyRepository);
     }
 
     @Test
@@ -106,22 +102,20 @@ class MemberPreparationTest {
 
             assertEquals("Congress.gov returned mismatched member details for ID DEV001", error.getMessage());
         }
-        verifyNoInteractions(repository, termRepository, partyRepository);
     }
 
     @Test
-    void stopsWhenALaterDetailRequestFailsWithoutSavingEarlierMembers() {
+    void stopsWhenALaterDetailRequestFails() {
         when(client.fetchAllMembers()).thenReturn(List.of(summary("DEV001"), summary("DEV002")));
         when(client.fetchDetailMember("DEV001")).thenReturn(detail("DEV001"));
         IllegalStateException failure = new IllegalStateException("Fictional API failure");
         when(client.fetchDetailMember("DEV002")).thenThrow(failure);
 
         assertSame(failure, assertThrows(IllegalStateException.class, service::prepareMembers));
-        verifyNoInteractions(repository, termRepository, partyRepository);
     }
 
     @Test
-    void stopsWhenMappingFailsWithoutSavingEarlierMembers() {
+    void stopsWhenMappingFails() {
         when(client.fetchAllMembers()).thenReturn(List.of(summary("DEV001"), summary("DEV002")));
         when(client.fetchDetailMember("DEV001")).thenReturn(detail("DEV001"));
         MemberDetailResponseDto malformed = detail("DEV002");
@@ -129,7 +123,6 @@ class MemberPreparationTest {
         when(client.fetchDetailMember("DEV002")).thenReturn(malformed);
 
         assertThrows(IllegalArgumentException.class, service::prepareMembers);
-        verifyNoInteractions(repository, termRepository, partyRepository);
     }
 
     @Test
@@ -141,7 +134,6 @@ class MemberPreparationTest {
         assertTrue(prepared.terms().isEmpty());
         assertTrue(prepared.partyHistory().isEmpty());
         verify(client, never()).fetchDetailMember(any());
-        verifyNoInteractions(repository, termRepository, partyRepository);
     }
 
     @Test
@@ -159,7 +151,6 @@ class MemberPreparationTest {
             assertTrue(error.getMessage().contains("DEV001"));
         }
         verify(client, never()).fetchDetailMember(any());
-        verifyNoInteractions(repository, termRepository, partyRepository);
     }
 
     @Test
@@ -180,11 +171,10 @@ class MemberPreparationTest {
             assertThrows(IllegalStateException.class, service::prepareMembers);
         }
         verify(client, never()).fetchDetailMember(any());
-        verifyNoInteractions(repository, termRepository, partyRepository);
     }
 
     @Test
-    void rejectsMissingHistoriesOrNullEntriesWithoutSaving() {
+    void rejectsMissingHistoriesOrNullEntries() {
         List<Consumer<MemberDetailDto>> changes = List.of(
                 member -> member.setTerms(null),
                 member -> member.setPartyHistory(null),
@@ -200,7 +190,6 @@ class MemberPreparationTest {
             IllegalStateException error = assertThrows(IllegalStateException.class, service::prepareMembers);
             assertTrue(error.getMessage().contains("DEV002"));
         }
-        verifyNoInteractions(repository, termRepository, partyRepository);
     }
 
     @Test
@@ -225,21 +214,47 @@ class MemberPreparationTest {
         assertNull(saved.getSourceUpdateDate());
         assertTrue(prepared.terms().isEmpty());
         assertTrue(prepared.partyHistory().isEmpty());
-        verifyNoInteractions(repository, termRepository, partyRepository);
     }
 
     @Test
-    void rejectsMissingResponseContainers() {
-        when(client.fetchAllMembers()).thenReturn(null);
-        assertThrows(IllegalStateException.class, service::prepareMembers);
+    void rejectsANullSummary() {
         when(client.fetchAllMembers()).thenReturn(Arrays.asList((MemberSummaryDto) null));
+
         assertThrows(IllegalStateException.class, service::prepareMembers);
+    }
+
+    @Test
+    void keepsTheNewestBillsInDateOrderAndSkipsAmendments() {
         when(client.fetchAllMembers()).thenReturn(List.of(summary("DEV001")));
-        when(client.fetchDetailMember("DEV001")).thenReturn(null);
-        assertThrows(IllegalStateException.class, service::prepareMembers);
-        when(client.fetchDetailMember("DEV001")).thenReturn(new MemberDetailResponseDto());
-        assertThrows(IllegalStateException.class, service::prepareMembers);
-        verifyNoInteractions(repository, termRepository, partyRepository);
+        when(client.fetchDetailMember("DEV001")).thenReturn(detail("DEV001"));
+        List<SponsoredLegislationDto> legislation = new ArrayList<>();
+        legislation.add(new SponsoredLegislationDto(
+                119, null, null, null, LocalDate.parse("2026-12-31"), null, null));
+        for (int day = 1; day <= 12; day++) {
+            legislation.add(bill(day));
+        }
+        when(client.fetchRecentSponsoredLegislation("DEV001")).thenReturn(legislation);
+
+        PreparedMembers prepared = service.prepareMembers();
+
+        assertEquals(List.of("12", "11", "10", "9", "8", "7", "6", "5", "4", "3"),
+                prepared.sponsoredBills().stream().map(SponsoredBill::getBillNumber).toList());
+        assertSame(prepared.members().getFirst(), prepared.sponsoredBills().getFirst().getMember());
+    }
+
+    @Test
+    void stopsWhenSponsoredLegislationFails() {
+        when(client.fetchAllMembers()).thenReturn(List.of(summary("DEV001")));
+        when(client.fetchDetailMember("DEV001")).thenReturn(detail("DEV001"));
+        IllegalStateException failure = new IllegalStateException("Fictional API failure");
+        when(client.fetchRecentSponsoredLegislation("DEV001")).thenThrow(failure);
+
+        assertSame(failure, assertThrows(IllegalStateException.class, service::prepareMembers));
+    }
+
+    private SponsoredLegislationDto bill(int day) {
+        return new SponsoredLegislationDto(119, "S", String.valueOf(day), "Fictional Act " + day,
+                LocalDate.of(2026, 1, day), null, null);
     }
 
     private MemberSummaryDto summary(String id) {

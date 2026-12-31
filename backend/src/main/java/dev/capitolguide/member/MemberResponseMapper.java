@@ -1,20 +1,44 @@
 package dev.capitolguide.member;
 
-import dev.capitolguide.member.dto.MemberResponseDto;
 import dev.capitolguide.member.dto.MemberProfileResponseDto;
+import dev.capitolguide.member.dto.MemberResponseDto;
 import dev.capitolguide.member.dto.MemberTermResponseDto;
 import dev.capitolguide.member.dto.PartyHistoryResponseDto;
+import dev.capitolguide.member.dto.SponsoredBillResponseDto;
 import org.springframework.stereotype.Component;
 
-import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Converts saved entities into the JSON shapes returned to the frontend.
+ */
 @Component
 public class MemberResponseMapper
 {
-    public MemberProfileResponseDto toProfileDto(Member member, List<MemberTerm> terms,
-                                                 List<MemberPartyHistory> partyHistory)
-                                                 {
+    public List<MemberResponseDto> toDtoList(List<Member> members)
+    {
+        return members.stream().map(this::toDto).toList();
+    }
+
+    public MemberResponseDto toDto(Member member)
+    {
+        MemberResponseDto response = new MemberResponseDto();
+        response.setBioguideId(member.getBioguideId());
+        response.setName(member.getName());
+        response.setPartyName(member.getPartyName());
+        response.setState(member.getState());
+        response.setChamber(member.getChamber());
+        response.setDistrict(member.getDistrict());
+        response.setImageUrl(member.getImageUrl());
+        response.setImageAttribution(member.getImageAttribution());
+        return response;
+    }
+
+    public MemberProfileResponseDto toProfileDto(Member member,
+                                                 List<MemberTerm> terms,
+                                                 List<MemberPartyHistory> partyHistory,
+                                                 List<SponsoredBill> sponsoredBills)
+    {
         MemberProfileResponseDto response = new MemberProfileResponseDto();
         response.setBioguideId(member.getBioguideId());
         response.setName(member.getName());
@@ -28,20 +52,9 @@ public class MemberResponseMapper
         response.setOfficialWebsiteUrl(member.getOfficialWebsiteUrl());
         response.setCurrentMember(member.getCurrentMember());
         response.setSourceUpdateDate(member.getSourceUpdateDate());
-
-        List<MemberTermResponseDto> termResponses = new ArrayList<>();
-        for (MemberTerm term : terms)
-        {
-            termResponses.add(toTermDto(term));
-        }
-        response.setTerms(termResponses);
-
-        List<PartyHistoryResponseDto> partyResponses = new ArrayList<>();
-        for (MemberPartyHistory entry : partyHistory)
-        {
-            partyResponses.add(toPartyHistoryDto(entry));
-        }
-        response.setPartyHistory(partyResponses);
+        response.setTerms(terms.stream().map(this::toTermDto).toList());
+        response.setPartyHistory(partyHistory.stream().map(this::toPartyHistoryDto).toList());
+        response.setSponsoredBills(sponsoredBills.stream().map(this::toSponsoredBillDto).toList());
         return response;
     }
 
@@ -69,29 +82,16 @@ public class MemberResponseMapper
         return response;
     }
 
-    public MemberResponseDto toDto(Member member)
+    private SponsoredBillResponseDto toSponsoredBillDto(SponsoredBill bill)
     {
-        MemberResponseDto responseMember = new MemberResponseDto();
-
-        responseMember.setBioguideId(member.getBioguideId());
-        responseMember.setName(member.getName());
-        responseMember.setPartyName(member.getPartyName());
-        responseMember.setState(member.getState());
-        responseMember.setChamber(member.getChamber());
-        responseMember.setDistrict(member.getDistrict());
-        responseMember.setImageUrl(member.getImageUrl());
-        responseMember.setImageAttribution(member.getImageAttribution());
-
-        return responseMember;
-    }
-
-    public List<MemberResponseDto> toDtoList(List<Member> members)
-    {
-        List<MemberResponseDto> responseMemberList = new ArrayList<>();
-        for (Member member : members)
-        {
-            responseMemberList.add(toDto(member));
-        }
-        return responseMemberList;
+        return new SponsoredBillResponseDto(
+                bill.getCongress(),
+                bill.getBillType(),
+                bill.getBillNumber(),
+                bill.getTitle(),
+                bill.getIntroducedDate(),
+                bill.getPolicyArea(),
+                bill.getLatestAction(),
+                bill.getLatestActionDate());
     }
 }

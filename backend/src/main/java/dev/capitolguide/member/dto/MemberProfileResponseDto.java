@@ -19,6 +19,7 @@ public class MemberProfileResponseDto
     private Instant sourceUpdateDate;
     private List<MemberTermResponseDto> terms = List.of();
     private List<PartyHistoryResponseDto> partyHistory = List.of();
+    private List<SponsoredBillResponseDto> sponsoredBills = List.of();
 
     public String getBioguideId()
     {
@@ -158,5 +159,15 @@ public class MemberProfileResponseDto
     public void setPartyHistory(List<PartyHistoryResponseDto> partyHistory)
     {
         this.partyHistory = partyHistory;
+    }
+
+    public List<SponsoredBillResponseDto> getSponsoredBills()
+    {
+        return sponsoredBills;
+    }
+
+    public void setSponsoredBills(List<SponsoredBillResponseDto> sponsoredBills)
+    {
+        this.sponsoredBills = sponsoredBills;
     }
 }

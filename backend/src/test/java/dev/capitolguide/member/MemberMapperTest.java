@@ -3,12 +3,14 @@ import dev.capitolguide.congress.dto.MemberSummaryDto;
 import dev.capitolguide.congress.dto.MemberDetailDto;
 import dev.capitolguide.congress.dto.MemberDetailTermDto;
 import dev.capitolguide.congress.dto.PartyHistoryDto;
+import dev.capitolguide.congress.dto.SponsoredLegislationDto;
 import dev.capitolguide.congress.dto.TermDto;
 import dev.capitolguide.congress.dto.TermListDto;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.time.Instant;
+import java.time.LocalDate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -125,7 +127,7 @@ public class MemberMapperTest
     }
 
     @Test
-    void addsDetailsToTheSameMember() {
+    void addsDetailsToTheMember() {
         Member member = new Member();
         member.setBioguideId("DEV001");
         member.setName("Fictional Member");
@@ -134,13 +136,12 @@ public class MemberMapperTest
         detail.setCurrentMember(true);
         detail.setUpdateDate("2026-11-05T08:36:10Z");
 
-        Member result = new MemberMapper().updateDetails(member, detail);
+        new MemberMapper().updateDetails(member, detail);
 
-        assertSame(member, result);
-        assertEquals("Fictional Member", result.getName());
-        assertEquals("https://example.com/fictional-member", result.getOfficialWebsiteUrl());
-        assertEquals(Boolean.TRUE, result.getCurrentMember());
-        assertEquals(Instant.parse("2026-11-05T08:36:10Z"), result.getSourceUpdateDate());
+        assertEquals("Fictional Member", member.getName());
+        assertEquals("https://example.com/fictional-member", member.getOfficialWebsiteUrl());
+        assertEquals(Boolean.TRUE, member.getCurrentMember());
+        assertEquals(Instant.parse("2026-11-05T08:36:10Z"), member.getSourceUpdateDate());
     }
 
     @Test
@@ -200,7 +201,38 @@ public class MemberMapperTest
         assertEquals("Development Member", result.getName());
         assertEquals("Senate", result.getChamber());
         assertEquals(2013, result.getChamberStartYear());
+    }
 
+    @Test
+    void mapsASponsoredBill() {
+        Member member = new Member();
+        SponsoredLegislationDto source = new SponsoredLegislationDto(
+                119, "HR", "42", "Fictional Test Act", LocalDate.parse("2026-02-03"),
+                new SponsoredLegislationDto.PolicyArea("Education"),
+                new SponsoredLegislationDto.LatestAction(LocalDate.parse("2026-02-04"), "Passed House."));
 
+        SponsoredBill result = new MemberMapper().toSponsoredBill(source, member);
+
+        assertSame(member, result.getMember());
+        assertEquals(119, result.getCongress());
+        assertEquals("HR", result.getBillType());
+        assertEquals("42", result.getBillNumber());
+        assertEquals("Fictional Test Act", result.getTitle());
+        assertEquals(LocalDate.parse("2026-02-03"), result.getIntroducedDate());
+        assertEquals("Education", result.getPolicyArea());
+        assertEquals("Passed House.", result.getLatestAction());
+        assertEquals(LocalDate.parse("2026-02-04"), result.getLatestActionDate());
+    }
+
+    @Test
+    void allowsASponsoredBillWithoutAPolicyAreaOrAction() {
+        SponsoredLegislationDto source = new SponsoredLegislationDto(
+                119, "HR", "42", "Fictional Test Act", LocalDate.parse("2026-02-03"), null, null);
+
+        SponsoredBill result = new MemberMapper().toSponsoredBill(source, new Member());
+
+        assertNull(result.getPolicyArea());
+        assertNull(result.getLatestAction());
+        assertNull(result.getLatestActionDate());
     }
 }

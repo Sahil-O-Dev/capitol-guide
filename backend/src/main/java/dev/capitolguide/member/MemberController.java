@@ -18,23 +18,26 @@ public class MemberController
     private final MemberRepository memberRepository;
     private final MemberTermRepository memberTermRepository;
     private final MemberPartyHistoryRepository memberPartyHistoryRepository;
+    private final SponsoredBillRepository sponsoredBillRepository;
 
-    public MemberController(MemberResponseMapper memberResponseMapper, MemberRepository memberRepository,
+    public MemberController(MemberResponseMapper memberResponseMapper,
+                            MemberRepository memberRepository,
                             MemberTermRepository memberTermRepository,
-                            MemberPartyHistoryRepository memberPartyHistoryRepository)
+                            MemberPartyHistoryRepository memberPartyHistoryRepository,
+                            SponsoredBillRepository sponsoredBillRepository)
     {
         this.memberResponseMapper = memberResponseMapper;
         this.memberRepository = memberRepository;
         this.memberTermRepository = memberTermRepository;
         this.memberPartyHistoryRepository = memberPartyHistoryRepository;
+        this.sponsoredBillRepository = sponsoredBillRepository;
     }
 
     @GetMapping("/api/members")
-    public List<MemberResponseDto> getMembers(@RequestParam("state") String state, @RequestParam("chamber") String chamber)
+    public List<MemberResponseDto> getMembers(@RequestParam("state") String state,
+                                              @RequestParam("chamber") String chamber)
     {
-        List<Member> members = memberRepository.findByStateAndChamber(state, chamber);
-
-        return memberResponseMapper.toDtoList(members);
+        return memberResponseMapper.toDtoList(memberRepository.findByStateAndChamber(state, chamber));
     }
 
     @GetMapping("/api/members/{bioguideId}")
@@ -42,10 +45,11 @@ public class MemberController
     {
         Member member = memberRepository.findById(bioguideId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Member not found"));
-        List<MemberTerm> terms = memberTermRepository.findByMember_BioguideIdOrderByStartYearAscIdAsc(bioguideId);
-        List<MemberPartyHistory> partyHistory =
-                memberPartyHistoryRepository.findByMember_BioguideIdOrderByStartYearAscIdAsc(bioguideId);
 
-        return memberResponseMapper.toProfileDto(member, terms, partyHistory);
+        return memberResponseMapper.toProfileDto(
+                member,
+                memberTermRepository.findByMember_BioguideIdOrderByStartYearAscIdAsc(bioguideId),
+                memberPartyHistoryRepository.findByMember_BioguideIdOrderByStartYearAscIdAsc(bioguideId),
+                sponsoredBillRepository.findByMember_BioguideIdOrderByIntroducedDateDescIdAsc(bioguideId));
     }
 }

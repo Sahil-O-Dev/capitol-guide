@@ -5,6 +5,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -16,11 +17,12 @@ class MemberControllerTest {
     private final MemberRepository members = mock(MemberRepository.class);
     private final MemberTermRepository terms = mock(MemberTermRepository.class);
     private final MemberPartyHistoryRepository parties = mock(MemberPartyHistoryRepository.class);
+    private final SponsoredBillRepository bills = mock(SponsoredBillRepository.class);
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(
-            new MemberController(new MemberResponseMapper(), members, terms, parties)).build();
+            new MemberController(new MemberResponseMapper(), members, terms, parties, bills)).build();
 
     @Test
-    void returnsTheSavedProfileWithBothHistories() throws Exception {
+    void returnsTheSavedProfileWithHistoriesAndBills() throws Exception {
         Member member = fictionalMember();
         when(members.findById("DEV_PROFILE001")).thenReturn(Optional.of(member));
         MemberTerm term = new MemberTerm();
@@ -40,6 +42,14 @@ class MemberControllerTest {
         party.setStartYear(2023);
         when(parties.findByMember_BioguideIdOrderByStartYearAscIdAsc("DEV_PROFILE001"))
                 .thenReturn(List.of(party));
+        SponsoredBill bill = new SponsoredBill();
+        bill.setCongress(119);
+        bill.setBillType("S");
+        bill.setBillNumber("42");
+        bill.setTitle("Fictional Test Act");
+        bill.setIntroducedDate(LocalDate.parse("2026-02-03"));
+        when(bills.findByMember_BioguideIdOrderByIntroducedDateDescIdAsc("DEV_PROFILE001"))
+                .thenReturn(List.of(bill));
 
         mvc.perform(get("/api/members/DEV_PROFILE001"))
                 .andExpect(status().isOk())
@@ -69,6 +79,14 @@ class MemberControllerTest {
                 .andExpect(jsonPath("$.partyHistory[0].partyName").value("Test Party"))
                 .andExpect(jsonPath("$.partyHistory[0].startYear").value(2023))
                 .andExpect(jsonPath("$.partyHistory[0].endYear").isEmpty())
+                .andExpect(jsonPath("$.sponsoredBills.length()").value(1))
+                .andExpect(jsonPath("$.sponsoredBills[0].congress").value(119))
+                .andExpect(jsonPath("$.sponsoredBills[0].billType").value("S"))
+                .andExpect(jsonPath("$.sponsoredBills[0].billNumber").value("42"))
+                .andExpect(jsonPath("$.sponsoredBills[0].title").value("Fictional Test Act"))
+                .andExpect(jsonPath("$.sponsoredBills[0].introducedDate").value("2026-02-03"))
+                .andExpect(jsonPath("$.sponsoredBills[0].policyArea").isEmpty())
+                .andExpect(jsonPath("$.sponsoredBills[0].member").doesNotExist())
                 .andExpect(jsonPath("$.terms[0].member").doesNotExist())
                 .andExpect(jsonPath("$.partyHistory[0].member").doesNotExist());
     }
@@ -79,7 +97,7 @@ class MemberControllerTest {
 
         mvc.perform(get("/api/members/DEV_MISSING")).andExpect(status().isNotFound());
 
-        verifyNoInteractions(terms, parties);
+        verifyNoInteractions(terms, parties, bills);
     }
 
     @Test
@@ -95,7 +113,9 @@ class MemberControllerTest {
                 .andExpect(jsonPath("$.terms").isArray())
                 .andExpect(jsonPath("$.terms.length()").value(0))
                 .andExpect(jsonPath("$.partyHistory").isArray())
-                .andExpect(jsonPath("$.partyHistory.length()").value(0));
+                .andExpect(jsonPath("$.partyHistory.length()").value(0))
+                .andExpect(jsonPath("$.sponsoredBills").isArray())
+                .andExpect(jsonPath("$.sponsoredBills.length()").value(0));
     }
 
     @Test
@@ -111,7 +131,7 @@ class MemberControllerTest {
                 .andExpect(jsonPath("$[0].partyHistory").doesNotExist())
                 .andExpect(jsonPath("$[0].officialWebsiteUrl").doesNotExist());
 
-        verifyNoInteractions(terms, parties);
+        verifyNoInteractions(terms, parties, bills);
     }
 
     @Test
@@ -120,7 +140,7 @@ class MemberControllerTest {
                 .andExpect(status().isBadRequest());
         mvc.perform(get("/api/members").param("chamber", "Senate"))
                 .andExpect(status().isBadRequest());
-        verifyNoInteractions(members, terms, parties);
+        verifyNoInteractions(members, terms, parties, bills);
     }
 
     private Member fictionalMember() {

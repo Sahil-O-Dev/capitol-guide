@@ -8,27 +8,28 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.*;
 
 class MemberImportRunnerTest {
+    private final MemberPreparationService preparation = mock(MemberPreparationService.class);
+    private final MemberImportService imports = mock(MemberImportService.class);
+    private final MemberImportRunner runner = new MemberImportRunner(preparation, imports);
+
     @Test
     void savesPreparedMembers() {
-        MemberImportService service = mock(MemberImportService.class);
         PreparedMembers prepared = new PreparedMembers(
-                List.of(new Member()), List.of(new MemberTerm()), List.of(new MemberPartyHistory()));
-        when(service.prepareMembers()).thenReturn(prepared);
+                List.of(new Member()), List.of(new MemberTerm()),
+                List.of(new MemberPartyHistory()), List.of(new SponsoredBill()));
+        when(preparation.prepareMembers()).thenReturn(prepared);
 
-        new MemberImportRunner(service).run(null);
+        runner.run(null);
 
-        var calls = inOrder(service);
-        calls.verify(service).prepareMembers();
-        calls.verify(service).saveMembers(same(prepared));
+        verify(imports).saveMembers(same(prepared));
     }
 
     @Test
     void doesNotSaveWhenPreparationFails() {
-        MemberImportService service = mock(MemberImportService.class);
-        when(service.prepareMembers()).thenThrow(new IllegalStateException("Fictional API failure"));
+        when(preparation.prepareMembers()).thenThrow(new IllegalStateException("Fictional API failure"));
 
-        assertThrows(IllegalStateException.class, () -> new MemberImportRunner(service).run(null));
+        assertThrows(IllegalStateException.class, () -> runner.run(null));
 
-        verify(service, never()).saveMembers(any());
+        verifyNoInteractions(imports);
     }
 }

@@ -3,6 +3,8 @@ package dev.capitolguide.congress;
 import dev.capitolguide.congress.dto.MemberDetailResponseDto;
 import dev.capitolguide.congress.dto.MemberListResponseDto;
 import dev.capitolguide.congress.dto.MemberSummaryDto;
+import dev.capitolguide.congress.dto.SponsoredLegislationDto;
+import dev.capitolguide.congress.dto.SponsoredLegislationResponseDto;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.retry.RetryPolicy;
 import org.springframework.core.retry.RetryTemplate;
@@ -79,6 +81,21 @@ public class CongressApiClient
             throw new IllegalStateException("Congress.gov returned no member details for ID " + bioguideId);
         }
         return response;
+    }
+
+    /**
+     * Returns the newest page of a member's sponsored legislation, which mixes bills with amendments.
+     */
+    public List<SponsoredLegislationDto> fetchRecentSponsoredLegislation(String bioguideId)
+    {
+        SponsoredLegislationResponseDto response = get(SponsoredLegislationResponseDto.class,
+                "/member/{bioguideId}/sponsored-legislation?format=json&limit={limit}", bioguideId, PAGE_SIZE);
+
+        if (response == null || response.sponsoredLegislation() == null)
+        {
+            throw new IllegalStateException("Congress.gov returned no sponsored legislation list for ID " + bioguideId);
+        }
+        return response.sponsoredLegislation();
     }
 
     private <T> T get(Class<T> responseType, String uri, Object... uriVariables)

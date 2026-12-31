@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -28,6 +29,9 @@ class MemberImportServiceTest {
 
     @Autowired
     private MemberPartyHistoryRepository memberPartyHistoryRepository;
+
+    @Autowired
+    private SponsoredBillRepository sponsoredBillRepository;
 
     @Autowired
     private EntityManager entityManager;
@@ -56,6 +60,24 @@ class MemberImportServiceTest {
     }
 
     @Test
+    void refreshReplacesSponsoredBills() {
+        String id = "DEV_BILLS";
+        memberImportService.saveMembers(withBill(fictionalMember(id), "1"));
+        entityManager.flush();
+        entityManager.clear();
+
+        memberImportService.saveMembers(withBill(fictionalMember(id), "2"));
+        entityManager.flush();
+        entityManager.clear();
+
+        List<SponsoredBill> bills = sponsoredBillRepository
+                .findByMember_BioguideIdOrderByIntroducedDateDescIdAsc(id);
+        assertEquals(List.of("2"), bills.stream().map(SponsoredBill::getBillNumber).toList());
+        assertEquals("Fictional Test Act", bills.getFirst().getTitle());
+        assertEquals(LocalDate.parse("2026-02-03"), bills.getFirst().getIntroducedDate());
+    }
+
+    @Test
     void emptyReplacementRemovesOldHistories() {
         Member member = fictionalMember("DEV_REFRESH_EMPTY");
         memberImportService.saveMembers(withHistory(member, 2021, "Fictional Old Party"));
@@ -63,7 +85,7 @@ class MemberImportServiceTest {
         entityManager.clear();
 
         memberImportService.saveMembers(new PreparedMembers(
-                List.of(fictionalMember(member.getBioguideId())), List.of(), List.of()));
+                List.of(fictionalMember(member.getBioguideId())), List.of(), List.of(), List.of()));
         entityManager.flush();
         entityManager.clear();
 
@@ -92,7 +114,7 @@ class MemberImportServiceTest {
 
             assertThrows(DataIntegrityViolationException.class,
                     () -> memberImportService.saveMembers(new PreparedMembers(
-                            replacement.members(), replacement.terms(), List.of(invalidParty))));
+                            replacement.members(), replacement.terms(), List.of(invalidParty), List.of())));
 
             assertEquals(original.getName(), memberRepository.findById(id).orElseThrow().getName());
             assertHistory(id, 2021, "Fictional Old Party");
@@ -162,7 +184,7 @@ class MemberImportServiceTest {
         entityManager.clear();
 
         assertThrows(IllegalStateException.class, () -> memberImportService.saveMembers(
-                new PreparedMembers(List.of(), List.of(), List.of())));
+                new PreparedMembers(List.of(), List.of(), List.of(), List.of())));
 
         assertTrue(memberRepository.existsById(id));
         assertHistory(id, 2021, "Fictional Old Party");
@@ -177,7 +199,7 @@ class MemberImportServiceTest {
 
         assertThrows(IllegalStateException.class, () -> memberImportService.saveMembers(
                 new PreparedMembers(List.of(fictionalMember("DEV_NEW"), fictionalMember("DEV_NEW")),
-                        List.of(), List.of())));
+                        List.of(), List.of(), List.of())));
 
         assertTrue(memberRepository.existsById(id));
         assertHistory(id, 2021, "Fictional Old Party");
@@ -190,7 +212,9 @@ class MemberImportServiceTest {
         terms.addAll(second.terms());
         List<MemberPartyHistory> parties = new ArrayList<>(first.partyHistory());
         parties.addAll(second.partyHistory());
-        return new PreparedMembers(members, terms, parties);
+        List<SponsoredBill> bills = new ArrayList<>(first.sponsoredBills());
+        bills.addAll(second.sponsoredBills());
+        return new PreparedMembers(members, terms, parties, bills);
     }
 
     private PreparedMembers withHistory(Member member, int startYear, String partyName) {
@@ -200,7 +224,18 @@ class MemberImportServiceTest {
         MemberPartyHistory party = new MemberPartyHistory();
         party.setMember(member);
         party.setPartyName(partyName);
-        return new PreparedMembers(List.of(member), List.of(term), List.of(party));
+        return new PreparedMembers(List.of(member), List.of(term), List.of(party), List.of());
+    }
+
+    private PreparedMembers withBill(Member member, String number) {
+        SponsoredBill bill = new SponsoredBill();
+        bill.setMember(member);
+        bill.setCongress(119);
+        bill.setBillType("S");
+        bill.setBillNumber(number);
+        bill.setTitle("Fictional Test Act");
+        bill.setIntroducedDate(LocalDate.parse("2026-02-03"));
+        return new PreparedMembers(List.of(member), List.of(), List.of(), List.of(bill));
     }
 
     private void assertHistory(String id, int startYear, String partyName) {
@@ -236,7 +271,7 @@ class MemberImportServiceTest {
             return party;
         }).toList();
 
-        memberImportService.saveMembers(new PreparedMembers(members, terms, parties));
+        memberImportService.saveMembers(new PreparedMembers(members, terms, parties, List.of()));
         entityManager.flush();
         entityManager.clear();
 
@@ -267,7 +302,7 @@ class MemberImportServiceTest {
 
         try {
             PreparedMembers prepared = new PreparedMembers(
-                    List.of(member), List.of(term), List.of(invalidParty));
+                    List.of(member), List.of(term), List.of(invalidParty), List.of());
             assertThrows(DataIntegrityViolationException.class,
                     () -> memberImportService.saveMembers(prepared));
 
@@ -292,7 +327,7 @@ class MemberImportServiceTest {
         second.setCurrentMember(null);
         second.setSourceUpdateDate(null);
 
-        memberImportService.saveMembers(new PreparedMembers(List.of(first, second), List.of(), List.of()));
+        memberImportService.saveMembers(new PreparedMembers(List.of(first, second), List.of(), List.of(), List.of()));
         entityManager.flush();
         entityManager.clear();
 
@@ -320,7 +355,7 @@ class MemberImportServiceTest {
         refreshed.setOfficialWebsiteUrl("https://example.com/updated");
         refreshed.setCurrentMember(false);
         refreshed.setSourceUpdateDate(Instant.parse("2026-11-06T12:00:00Z"));
-        memberImportService.saveMembers(new PreparedMembers(List.of(refreshed), List.of(), List.of()));
+        memberImportService.saveMembers(new PreparedMembers(List.of(refreshed), List.of(), List.of(), List.of()));
         entityManager.flush();
         entityManager.clear();
 
@@ -348,7 +383,7 @@ class MemberImportServiceTest {
 
             assertThrows(DataIntegrityViolationException.class,
                     () -> memberImportService.saveMembers(
-                            new PreparedMembers(List.of(changed, invalid), List.of(), List.of())));
+                            new PreparedMembers(List.of(changed, invalid), List.of(), List.of(), List.of())));
 
             Member result = memberRepository.findById(existingId).orElseThrow();
             assertEquals(original.getName(), result.getName());
