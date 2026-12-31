@@ -29,7 +29,6 @@ public class MemberController
         this.memberPartyHistoryRepository = memberPartyHistoryRepository;
     }
 
-
     @GetMapping("/api/members")
     public List<MemberResponseDto> getMembers(@RequestParam("state") String state, @RequestParam("chamber") String chamber)
     {

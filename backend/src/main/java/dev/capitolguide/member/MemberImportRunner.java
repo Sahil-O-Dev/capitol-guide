@@ -7,7 +7,6 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 
-
 @Component
 @Profile("congress-import")
 public class MemberImportRunner implements ApplicationRunner
@@ -18,7 +17,6 @@ public class MemberImportRunner implements ApplicationRunner
     {
         this.memberImportService = memberImportService;
     }
-
 
     @Override
     public void run(ApplicationArguments args)

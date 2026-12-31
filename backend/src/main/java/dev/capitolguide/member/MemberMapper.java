@@ -13,9 +13,10 @@ import java.time.format.DateTimeParseException;
 import java.util.Objects;
 
 @Component
-public class MemberMapper {
-
-    public MemberPartyHistory toMemberPartyHistory(PartyHistoryDto source, Member member) {
+public class MemberMapper
+{
+    public MemberPartyHistory toMemberPartyHistory(PartyHistoryDto source, Member member)
+    {
         Objects.requireNonNull(source, "Party history source must not be null");
         Objects.requireNonNull(member, "Member must not be null");
 
@@ -28,7 +29,8 @@ public class MemberMapper {
         return history;
     }
 
-    public MemberTerm toMemberTerm(MemberDetailTermDto source, Member member) {
+    public MemberTerm toMemberTerm(MemberDetailTermDto source, Member member)
+    {
         Objects.requireNonNull(source, "Term source must not be null");
         Objects.requireNonNull(member, "Member must not be null");
 
@@ -45,10 +47,10 @@ public class MemberMapper {
         return term;
     }
 
-    public Member toMember(MemberSummaryDto source) {
+    public Member toMember(MemberSummaryDto source)
+    {
         Member member = new Member();
         TermDto latestTerm = source.getTerms().getItem().getLast();
-
 
         member.setBioguideId(source.getBioguideId());
         member.setName(source.getName());
@@ -72,12 +74,16 @@ public class MemberMapper {
         member.setOfficialWebsiteUrl(memberDetailDto.getOfficialWebsiteUrl());
         member.setCurrentMember(memberDetailDto.getCurrentMember());
         String updateDate = memberDetailDto.getUpdateDate();
-        if (updateDate == null || updateDate.isBlank()) {
+        if (updateDate == null || updateDate.isBlank())
+        {
             member.setSourceUpdateDate(null);
-        } else {
-            try {
+        } else
+        {
+            try
+            {
                 member.setSourceUpdateDate(Instant.parse(updateDate));
-            } catch (DateTimeParseException exception) {
+            } catch (DateTimeParseException exception)
+            {
                 throw new IllegalArgumentException(
                         "Congress.gov returned an invalid update date for ID " + member.getBioguideId(), exception);
             }

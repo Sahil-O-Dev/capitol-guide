@@ -1,40 +1,49 @@
 package dev.capitolguide.congress.dto;
 
-public class PartyHistoryDto {
+public class PartyHistoryDto
+{
     private String partyAbbreviation;
     private String partyName;
     private Integer startYear;
     private Integer endYear;
 
-    public String getPartyAbbreviation() {
+    public String getPartyAbbreviation()
+    {
         return partyAbbreviation;
     }
 
-    public void setPartyAbbreviation(String partyAbbreviation) {
+    public void setPartyAbbreviation(String partyAbbreviation)
+    {
         this.partyAbbreviation = partyAbbreviation;
     }
 
-    public String getPartyName() {
+    public String getPartyName()
+    {
         return partyName;
     }
 
-    public void setPartyName(String partyName) {
+    public void setPartyName(String partyName)
+    {
         this.partyName = partyName;
     }
 
-    public Integer getStartYear() {
+    public Integer getStartYear()
+    {
         return startYear;
     }
 
-    public void setStartYear(Integer startYear) {
+    public void setStartYear(Integer startYear)
+    {
         this.startYear = startYear;
     }
 
-    public Integer getEndYear() {
+    public Integer getEndYear()
+    {
         return endYear;
     }
 
-    public void setEndYear(Integer endYear) {
+    public void setEndYear(Integer endYear)
+    {
         this.endYear = endYear;
     }
 }

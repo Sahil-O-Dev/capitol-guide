@@ -1,6 +1,7 @@
 package dev.capitolguide.congress.dto;
 
-public class MemberDetailTermDto {
+public class MemberDetailTermDto
+{
     private String chamber;
     private Integer congress;
     private Integer district;
@@ -10,67 +11,83 @@ public class MemberDetailTermDto {
     private String stateCode;
     private String stateName;
 
-    public String getChamber() {
+    public String getChamber()
+    {
         return chamber;
     }
 
-    public void setChamber(String chamber) {
+    public void setChamber(String chamber)
+    {
         this.chamber = chamber;
     }
 
-    public Integer getCongress() {
+    public Integer getCongress()
+    {
         return congress;
     }
 
-    public void setCongress(Integer congress) {
+    public void setCongress(Integer congress)
+    {
         this.congress = congress;
     }
 
-    public Integer getDistrict() {
+    public Integer getDistrict()
+    {
         return district;
     }
 
-    public void setDistrict(Integer district) {
+    public void setDistrict(Integer district)
+    {
         this.district = district;
     }
 
-    public String getMemberType() {
+    public String getMemberType()
+    {
         return memberType;
     }
 
-    public void setMemberType(String memberType) {
+    public void setMemberType(String memberType)
+    {
         this.memberType = memberType;
     }
 
-    public Integer getStartYear() {
+    public Integer getStartYear()
+    {
         return startYear;
     }
 
-    public void setStartYear(Integer startYear) {
+    public void setStartYear(Integer startYear)
+    {
         this.startYear = startYear;
     }
 
-    public Integer getEndYear() {
+    public Integer getEndYear()
+    {
         return endYear;
     }
 
-    public void setEndYear(Integer endYear) {
+    public void setEndYear(Integer endYear)
+    {
         this.endYear = endYear;
     }
 
-    public String getStateCode() {
+    public String getStateCode()
+    {
         return stateCode;
     }
 
-    public void setStateCode(String stateCode) {
+    public void setStateCode(String stateCode)
+    {
         this.stateCode = stateCode;
     }
 
-    public String getStateName() {
+    public String getStateName()
+    {
         return stateName;
     }
 
-    public void setStateName(String stateName) {
+    public void setStateName(String stateName)
+    {
         this.stateName = stateName;
     }
 }

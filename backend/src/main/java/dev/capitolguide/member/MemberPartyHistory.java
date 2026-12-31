@@ -11,7 +11,8 @@ import jakarta.persistence.Table;
 
 @Entity
 @Table(name = "party_history")
-public class MemberPartyHistory {
+public class MemberPartyHistory
+{
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -25,47 +26,58 @@ public class MemberPartyHistory {
     private Integer startYear;
     private Integer endYear;
 
-    public Long getId() {
+    public Long getId()
+    {
         return id;
     }
 
-    public Member getMember() {
+    public Member getMember()
+    {
         return member;
     }
 
-    public void setMember(Member member) {
+    public void setMember(Member member)
+    {
         this.member = member;
     }
 
-    public String getPartyAbbreviation() {
+    public String getPartyAbbreviation()
+    {
         return partyAbbreviation;
     }
 
-    public void setPartyAbbreviation(String partyAbbreviation) {
+    public void setPartyAbbreviation(String partyAbbreviation)
+    {
         this.partyAbbreviation = partyAbbreviation;
     }
 
-    public String getPartyName() {
+    public String getPartyName()
+    {
         return partyName;
     }
 
-    public void setPartyName(String partyName) {
+    public void setPartyName(String partyName)
+    {
         this.partyName = partyName;
     }
 
-    public Integer getStartYear() {
+    public Integer getStartYear()
+    {
         return startYear;
     }
 
-    public void setStartYear(Integer startYear) {
+    public void setStartYear(Integer startYear)
+    {
         this.startYear = startYear;
     }
 
-    public Integer getEndYear() {
+    public Integer getEndYear()
+    {
         return endYear;
     }
 
-    public void setEndYear(Integer endYear) {
+    public void setEndYear(Integer endYear)
+    {
         this.endYear = endYear;
     }
 }

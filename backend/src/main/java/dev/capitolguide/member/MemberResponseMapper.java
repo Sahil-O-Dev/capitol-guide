@@ -13,7 +13,8 @@ import java.util.List;
 public class MemberResponseMapper
 {
     public MemberProfileResponseDto toProfileDto(Member member, List<MemberTerm> terms,
-                                                 List<MemberPartyHistory> partyHistory) {
+                                                 List<MemberPartyHistory> partyHistory)
+                                                 {
         MemberProfileResponseDto response = new MemberProfileResponseDto();
         response.setBioguideId(member.getBioguideId());
         response.setName(member.getName());
@@ -29,20 +30,23 @@ public class MemberResponseMapper
         response.setSourceUpdateDate(member.getSourceUpdateDate());
 
         List<MemberTermResponseDto> termResponses = new ArrayList<>();
-        for (MemberTerm term : terms) {
+        for (MemberTerm term : terms)
+        {
             termResponses.add(toTermDto(term));
         }
         response.setTerms(termResponses);
 
         List<PartyHistoryResponseDto> partyResponses = new ArrayList<>();
-        for (MemberPartyHistory entry : partyHistory) {
+        for (MemberPartyHistory entry : partyHistory)
+        {
             partyResponses.add(toPartyHistoryDto(entry));
         }
         response.setPartyHistory(partyResponses);
         return response;
     }
 
-    private MemberTermResponseDto toTermDto(MemberTerm term) {
+    private MemberTermResponseDto toTermDto(MemberTerm term)
+    {
         MemberTermResponseDto response = new MemberTermResponseDto();
         response.setChamber(term.getChamber());
         response.setCongress(term.getCongress());
@@ -55,7 +59,8 @@ public class MemberResponseMapper
         return response;
     }
 
-    private PartyHistoryResponseDto toPartyHistoryDto(MemberPartyHistory entry) {
+    private PartyHistoryResponseDto toPartyHistoryDto(MemberPartyHistory entry)
+    {
         PartyHistoryResponseDto response = new PartyHistoryResponseDto();
         response.setPartyAbbreviation(entry.getPartyAbbreviation());
         response.setPartyName(entry.getPartyName());
@@ -64,7 +69,8 @@ public class MemberResponseMapper
         return response;
     }
 
-    public MemberResponseDto toDto(Member member) {
+    public MemberResponseDto toDto(Member member)
+    {
         MemberResponseDto responseMember = new MemberResponseDto();
 
         responseMember.setBioguideId(member.getBioguideId());
@@ -79,11 +85,11 @@ public class MemberResponseMapper
         return responseMember;
     }
 
-
     public List<MemberResponseDto> toDtoList(List<Member> members)
     {
         List<MemberResponseDto> responseMemberList = new ArrayList<>();
-        for (Member member : members) {
+        for (Member member : members)
+        {
             responseMemberList.add(toDto(member));
         }
         return responseMemberList;

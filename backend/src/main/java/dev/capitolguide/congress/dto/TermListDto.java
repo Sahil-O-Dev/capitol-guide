@@ -6,11 +6,13 @@ public class TermListDto
 {
     private List<TermDto> item;
 
-    public List<TermDto> getItem() {
+    public List<TermDto> getItem()
+    {
         return item;
     }
 
-    public void setItem(List<TermDto> item) {
+    public void setItem(List<TermDto> item)
+    {
         this.item = item;
     }
 }

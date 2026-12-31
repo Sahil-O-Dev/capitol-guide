@@ -1,7 +1,7 @@
 package dev.capitolguide.member.dto;
 
-public class MemberResponseDto {
-
+public class MemberResponseDto
+{
     private String bioguideId;
     private String name;
     private String partyName;
@@ -11,67 +11,83 @@ public class MemberResponseDto {
     private String imageUrl;
     private String imageAttribution;
 
-    public String getBioguideId() {
+    public String getBioguideId()
+    {
         return bioguideId;
     }
 
-    public void setBioguideId(String bioguideId) {
+    public void setBioguideId(String bioguideId)
+    {
         this.bioguideId = bioguideId;
     }
 
-    public String getName() {
+    public String getName()
+    {
         return name;
     }
 
-    public void setName(String name) {
+    public void setName(String name)
+    {
         this.name = name;
     }
 
-    public String getPartyName() {
+    public String getPartyName()
+    {
         return partyName;
     }
 
-    public void setPartyName(String partyName) {
+    public void setPartyName(String partyName)
+    {
         this.partyName = partyName;
     }
 
-    public String getState() {
+    public String getState()
+    {
         return state;
     }
 
-    public void setState(String state) {
+    public void setState(String state)
+    {
         this.state = state;
     }
 
-    public String getChamber() {
+    public String getChamber()
+    {
         return chamber;
     }
 
-    public void setChamber(String chamber) {
+    public void setChamber(String chamber)
+    {
         this.chamber = chamber;
     }
 
-    public Integer getDistrict() {
+    public Integer getDistrict()
+    {
         return district;
     }
 
-    public void setDistrict(Integer district) {
+    public void setDistrict(Integer district)
+    {
         this.district = district;
     }
 
-    public String getImageUrl() {
+    public String getImageUrl()
+    {
         return imageUrl;
     }
 
-    public void setImageUrl(String imageUrl) {
+    public void setImageUrl(String imageUrl)
+    {
         this.imageUrl = imageUrl;
     }
 
-    public String getImageAttribution() {
+    public String getImageAttribution()
+    {
         return imageAttribution;
     }
 
-    public void setImageAttribution(String imageAttribution) {
+    public void setImageAttribution(String imageAttribution)
+    {
         this.imageAttribution = imageAttribution;
     }
 }

@@ -63,7 +63,6 @@ public class CongressApiClient
 
     public MemberDetailResponseDto fetchDetailMember(String bioguideId)
     {
-
         MemberDetailResponseDto response = restClient.get()
                 .uri("https://api.congress.gov/v3/member/{bioguideId}?format=json", bioguideId)
                 .header("X-Api-Key", requireApiKey())
