@@ -1,6 +1,18 @@
 import { useState } from 'react'
-import { displayName, webUrl } from './members'
+import { displayName } from './members'
+import { initialPortraitIndex, portraitOptions, rememberPortrait } from './profilePortrait'
 import type { Member } from './members'
+
+function Placeholder() {
+  return (
+    <div className="portrait placeholder" role="img" aria-label="Portrait unavailable">
+      <svg viewBox="0 0 64 68" aria-hidden="true">
+        <circle cx="32" cy="21" r="12" />
+        <path d="M9 61c1-14 10-22 23-22s22 8 23 22Z" />
+      </svg>
+    </div>
+  )
+}
 
 export default function Portrait({
   member,
@@ -9,64 +21,50 @@ export default function Portrait({
   member: Member
   profile?: boolean
 }) {
-  const [attempt, setAttempt] = useState(0)
-  const [maxWidth, setMaxWidth] = useState<number>()
-  const saved = webUrl(member.imageUrl)
-  const full =
-    profile &&
-    saved &&
-    /^https:\/\/www\.congress\.gov\/img\/member\/[\w-]+_200\.jpg(?:\?.*)?$/i.test(saved)
-      ? saved.replace(/_200\.jpg(?=\?|$)/i, '.jpg')
-      : undefined
-  const archive =
-    full && /^[A-Z]\d{6}$/.test(member.bioguideId)
-      ? `https://unitedstates.github.io/images/congress/original/${member.bioguideId}.jpg`
-      : undefined
-  const sources = [full, archive, saved].filter(Boolean)
-  const source = sources[attempt]
+  const options = portraitOptions(member)
+  const [index, setIndex] = useState(() => initialPortraitIndex(member, options))
+  const [width, setWidth] = useState<number>()
+  const photo = options[index]
 
-  const portrait = source ? (
+  const portrait = photo ? (
     <img
-      key={source}
+      key={photo.url}
       className="portrait"
-      src={source}
+      src={photo.url}
       alt={displayName(member.name)}
       loading={profile ? 'eager' : 'lazy'}
-      style={profile ? { maxWidth } : undefined}
-      onLoad={
-        profile
-          ? (event) => {
-              // Some older Congress.gov originals are themselves thumbnails.
-              if (source === full && archive && event.currentTarget.naturalWidth <= 200) {
-                setAttempt(attempt + 1)
-                return
-              }
-              // Reserve one source pixel per device pixel, even for a small fallback.
-              setMaxWidth(Math.floor(event.currentTarget.naturalWidth / window.devicePixelRatio))
-            }
-          : undefined
-      }
-      onError={() => setAttempt(attempt + 1)}
+      style={{
+        opacity: width ? 1 : 0,
+        maxWidth: profile && width ? Math.floor(width / window.devicePixelRatio) : undefined,
+      }}
+      onLoad={(event) => {
+        const pixels = event.currentTarget.naturalWidth
+        // Some Congress.gov originals are themselves thumbnails.
+        if (
+          photo.source === 'congress-original' &&
+          pixels <= 200 &&
+          options[index + 1]?.source === 'archive'
+        ) {
+          setIndex(index + 1)
+          return
+        }
+        rememberPortrait(member, photo.url)
+        setWidth(pixels)
+      }}
+      onError={() => setIndex(index + 1)}
     />
   ) : (
-    <div className="portrait placeholder" role="img" aria-label="Portrait unavailable">
-      <svg viewBox="0 0 64 68" aria-hidden="true">
-        <circle cx="32" cy="21" r="12" />
-        <path d="M9 61c1-14 10-22 23-22s22 8 23 22Z" />
-      </svg>
-    </div>
+    <Placeholder />
   )
 
   if (!profile) return portrait
-
-  // The API sometimes wraps the credit in an HTML link. Render its text as plain text.
   const savedCredit = member.imageAttribution?.replace(/<\/?a\b[^>]*>/gi, '').trim()
   return (
     <figure>
-      {portrait}
-      {source && (
+      <div className="profile-photo-frame">{portrait}</div>
+      {photo && width !== undefined && (
         <figcaption>
-          {source === archive ? (
+          {photo.source === 'archive' ? (
             <a href="https://github.com/unitedstates/images">Photo via Images of Congress</a>
           ) : (
             savedCredit || 'Photo via Congress.gov'

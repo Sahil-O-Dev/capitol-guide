@@ -305,6 +305,11 @@ button.text-action {
   height: auto;
   border-radius: 5px;
 }
+.profile-photo-frame {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 5;
+}
 .profile-hero img.portrait {
   aspect-ratio: auto;
 }

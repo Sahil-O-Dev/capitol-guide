@@ -181,3 +181,52 @@ test('uses a full profile portrait and preserves size and credit on fallback', a
     await page.close()
   }
 })
+
+for (const source of ['congress', 'archive', 'thumbnail'] as const) {
+  test(`keeps the ${source} photo from card to profile and back`, async ({ page }) => {
+    const urls = {
+      congress: 'https://www.congress.gov/img/member/sample.jpg',
+      archive: 'https://unitedstates.github.io/images/congress/original/Z999998.jpg',
+      thumbnail: 'https://www.congress.gov/img/member/sample_200.jpg',
+    }
+    const member = {
+      ...representative,
+      bioguideId: 'Z999998',
+      imageUrl: urls.thumbnail,
+      imageAttribution: 'Example photographer',
+    }
+    await page.route('**/api/members?*', (route) => route.fulfill({ json: [member] }))
+    await page.route('**/api/members/Z999998', (route) =>
+      route.fulfill({ json: { ...member, terms: [], partyHistory: [] } }),
+    )
+    let originalRequests = 0
+    const image = {
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="750"></svg>',
+    }
+    await page.route(urls.congress, (route) => {
+      originalRequests++
+      return route.fulfill(source === 'congress' ? image : { status: 404 })
+    })
+    await page.route(urls.archive, (route) =>
+      route.fulfill(source === 'archive' ? image : { status: 404 }),
+    )
+    await page.route(urls.thumbnail, (route) => route.fulfill(image))
+
+    await page.goto('/?state=Virginia')
+    const card = page.locator('.member-card img')
+    await expect(card).toHaveAttribute('loading', 'lazy')
+    await expect(card).toHaveCSS('opacity', '1')
+    await expect(card).toHaveAttribute('src', urls[source])
+    await card.click()
+    await expect(page.getByText('Service history')).toBeVisible()
+    await expect(page.locator('figcaption')).toHaveText(
+      source === 'archive' ? 'Photo via Images of Congress' : 'Example photographer',
+    )
+    await expect(page.locator('.profile-hero img')).toHaveAttribute('src', urls[source])
+    await page.getByRole('link', { name: /Back to the directory/ }).click()
+    await expect(card).toHaveCSS('opacity', '1')
+    await expect(card).toHaveAttribute('src', urls[source])
+    if (source !== 'congress') expect(originalRequests).toBe(1)
+  })
+}

@@ -4,7 +4,7 @@ import { Delegation } from './Directory'
 import Profile from './Profile'
 import { places } from './geography'
 import { HOUSE } from './members'
-import type { Chamber } from './members'
+import type { Chamber, Member } from './members'
 import './App.css'
 
 function readSelection() {
@@ -47,8 +47,9 @@ function Sources({ back }: { back: string }) {
         <h2>Member directory</h2>
         <div>
           <p>
-            Member records and directory thumbnails come from Congress.gov. For a larger profile
-            portrait, Capitol Guide also checks Images of Congress using the member’s Bioguide ID.
+            Member records come from Congress.gov. The directory and profile use the same portrait.
+            When Congress.gov lacks a large photo, Capitol Guide also checks Images of Congress
+            using the member’s Bioguide ID.
             Each profile credits the displayed photo.
           </p>
           <a className="text-action" href="https://www.congress.gov/members">
@@ -84,6 +85,7 @@ function Sources({ back }: { back: string }) {
 
 function App() {
   const [selection, setSelection] = useState(readSelection)
+  const [openedMember, setOpenedMember] = useState<Member | null>(null)
   const { state, chamber, sources, member } = selection
   const directory = directoryUrl(state, chamber)
 
@@ -123,7 +125,20 @@ function App() {
       {sources ? (
         <Sources back={directory} />
       ) : member ? (
-        <Profile id={member} back={directory} />
+        <Profile
+          key={member}
+          id={member}
+          back={directory}
+          onBack={() => {
+            window.history.pushState(null, '', directory)
+            setSelection(readSelection())
+            window.scrollTo(0, 0)
+            requestAnimationFrame(() =>
+              document.getElementById(state ? 'delegation' : 'place')?.focus({ preventScroll: true }),
+            )
+          }}
+          summary={openedMember?.bioguideId === member ? openedMember : null}
+        />
       ) : (
         <main id="main" className="wrap finder">
           <h1>{state ? `${state} delegation` : 'Who represents you?'}</h1>
@@ -168,6 +183,17 @@ function App() {
               state={state}
               chamber={chamber}
               directoryUrl={directory}
+              onOpenMember={(summary, href) => {
+                window.history.pushState(null, '', href)
+                setOpenedMember(summary)
+                setSelection(readSelection())
+                window.scrollTo(0, 0)
+                requestAnimationFrame(() =>
+                  document
+                    .querySelector<HTMLElement>('.profile-intro h1')
+                    ?.focus({ preventScroll: true }),
+                )
+              }}
               onShowMap={() => {
                 select('', chamber)
                 requestAnimationFrame(() => document.getElementById('place')?.focus())

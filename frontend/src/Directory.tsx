@@ -26,10 +26,12 @@ export function Delegation({
   chamber,
   directoryUrl,
   onShowMap,
+  onOpenMember,
 }: {
   state: string
   chamber: Chamber
   directoryUrl: string
+  onOpenMember: (member: Member, href: string) => void
   onShowMap: () => void
 }) {
   const query = new URLSearchParams({ state, chamber })
@@ -62,6 +64,18 @@ export function Delegation({
         {members.map((member) => (
           <a
             className="member-card"
+            onClick={(event) => {
+              if (
+                event.button !== 0 ||
+                event.metaKey ||
+                event.ctrlKey ||
+                event.shiftKey ||
+                event.altKey
+              )
+                return
+              event.preventDefault()
+              onOpenMember(member, event.currentTarget.href)
+            }}
             key={member.bioguideId}
             href={`${directoryUrl}&member=${encodeURIComponent(member.bioguideId)}`}
           >
