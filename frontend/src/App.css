@@ -16,8 +16,6 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-}
-.masthead-inner {
   min-height: 82px;
 }
 .brand {
@@ -86,9 +84,6 @@ legend,
   font-size: 0.8rem;
   font-weight: 600;
 }
-.chamber-options {
-  min-width: 175px;
-}
 .eyebrow,
 .period {
   font: 600 0.7rem/1.4 var(--mono);
@@ -96,6 +91,7 @@ legend,
   letter-spacing: 0.06em;
 }
 .chamber-options {
+  min-width: 175px;
   display: flex;
   gap: 4px;
   background: #eaece2;
@@ -361,6 +357,21 @@ figcaption {
 .history-grid h2 {
   margin-bottom: 17px;
 }
+.history-grid section + section {
+  margin-top: 38px;
+}
+.history-grid .text-action {
+  display: inline-block;
+  margin-top: 14px;
+}
+.history strong {
+  line-height: 1.35;
+}
+.history a {
+  text-decoration: underline;
+  text-decoration-color: #9ea99c;
+  text-underline-offset: 0.18em;
+}
 .history {
   list-style: none;
   padding: 0;
@@ -410,6 +421,16 @@ figcaption {
 .sources .text-action {
   display: inline-block;
   margin-top: 12px;
+}
+.site-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 24px;
+  padding-block: 18px 26px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.8rem;
 }
 @media (max-width: 750px) {
   .profile-hero {

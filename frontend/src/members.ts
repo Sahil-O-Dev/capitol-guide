@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react'
-
 export const HOUSE = 'House of Representatives'
-export type Chamber = typeof HOUSE | 'Senate'
+export const SENATE = 'Senate'
+export type Chamber = typeof HOUSE | typeof SENATE
 
 export interface Member {
   bioguideId: string
@@ -31,58 +30,40 @@ export interface Party {
   endYear: number | null
 }
 
-export interface Profile extends Member {
+export interface SponsoredBill {
+  congress: number
+  billType: string
+  billNumber: string
+  title: string
+  introducedDate: string
+  policyArea: string | null
+  latestAction: string | null
+  latestActionDate: string | null
+}
+
+export interface MemberProfile extends Member {
   chamberStartYear: number | null
   officialWebsiteUrl: string | null
   sourceUpdateDate: string | null
   currentMember: boolean | null
   terms: Term[]
   partyHistory: Party[]
+  sponsoredBills: SponsoredBill[]
 }
 
-type Result<T> = { status: 'loading' | 'missing' | 'error' } | { status: 'ready'; data: T }
-
-// Callers key the component by selection, so stale results never label a new delegation.
-export function useMemberRequest<T>(url: string) {
-  const [result, setResult] = useState<Result<T>>({ status: 'loading' })
-  const [attempt, setAttempt] = useState(0)
-  useEffect(() => {
-    const controller = new AbortController()
-    async function load() {
-      try {
-        const response = await fetch(url, {
-          signal: controller.signal,
-          headers: { Accept: 'application/json' },
-        })
-        if (!response.ok) {
-          setResult({ status: response.status === 404 ? 'missing' : 'error' })
-          return
-        }
-        const data: T = await response.json()
-        if (!controller.signal.aborted) setResult({ status: 'ready', data })
-      } catch {
-        if (!controller.signal.aborted) setResult({ status: 'error' })
-      }
-    }
-    void load()
-    return () => controller.abort()
-  }, [url, attempt])
-
-  function retry() {
-    setResult({ status: 'loading' })
-    setAttempt((value) => value + 1)
-  }
-  return { result, retry }
-}
-
+// Congress.gov lists names as "Family, Given, Suffix".
 export function displayName(name: string) {
-  const [family, ...given] = name.split(', ')
-  return given.length ? [given[0], family, ...given.slice(1)].join(' ') : name
+  const [family, given, ...suffixes] = name.split(', ')
+  return given ? [given, family, ...suffixes].join(' ') : name
 }
 
 export function districtLabel(district: number | null) {
   if (district == null) return 'District unavailable'
   return district === 0 ? 'At large' : `District ${district}`
+}
+
+export function congressUrl(bioguideId: string) {
+  return `https://www.congress.gov/member/_/${encodeURIComponent(bioguideId)}`
 }
 
 export function webUrl(value: string | null) {

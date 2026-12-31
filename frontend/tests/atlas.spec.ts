@@ -18,6 +18,10 @@ const senator = {
   district: null,
 }
 
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/refreshes/latest', (route) => route.fulfill({ status: 404 }))
+})
+
 test('map selection and chamber switch preserve the state through profile navigation', async ({
   page,
 }) => {
@@ -37,6 +41,7 @@ test('map selection and chamber switch preserve the state through profile naviga
         sourceUpdateDate: '2025-04-12T12:00:00Z',
         officialWebsiteUrl: 'https://example.org',
         partyHistory: [],
+        sponsoredBills: [],
         terms: [
           {
             memberType: 'Senator',
@@ -140,6 +145,7 @@ test('uses a full profile portrait and preserves size and credit on fallback', a
     bioguideId: 'Z999999',
     terms: [],
     partyHistory: [],
+    sponsoredBills: [],
     imageUrl: 'https://www.congress.gov/img/member/test_200.jpg',
     imageAttribution: '<a href="https://example.org">Test photographer</a>',
   }
@@ -152,6 +158,7 @@ test('uses a full profile portrait and preserves size and credit on fallback', a
   let hasOriginal = true
   let hasThumbnail = true
   try {
+    await page.route('**/api/refreshes/latest', (route) => route.fulfill({ status: 404 }))
     await page.route('**/api/members/Z999999', (route) => route.fulfill({ json: member }))
     await page.route('https://www.congress.gov/img/member/test.jpg', (route) =>
       route.fulfill(image(hasCongressOriginal ? 700 : 180)),
@@ -197,7 +204,7 @@ for (const source of ['congress', 'archive', 'thumbnail'] as const) {
     }
     await page.route('**/api/members?*', (route) => route.fulfill({ json: [member] }))
     await page.route('**/api/members/Z999998', (route) =>
-      route.fulfill({ json: { ...member, terms: [], partyHistory: [] } }),
+      route.fulfill({ json: { ...member, terms: [], partyHistory: [], sponsoredBills: [] } }),
     )
     let originalRequests = 0
     const image = {
@@ -230,3 +237,68 @@ for (const source of ['congress', 'archive', 'thumbnail'] as const) {
     if (source !== 'congress') expect(originalRequests).toBe(1)
   })
 }
+
+test('lists recently sponsored bills with links to Congress.gov', async ({ page }) => {
+  const bill = {
+    congress: 119,
+    billType: 'S',
+    billNumber: '42',
+    title: 'Fictional Test Act',
+    introducedDate: '2026-02-03',
+    policyArea: 'Education',
+    latestAction: 'Referred to a fictional committee.',
+    latestActionDate: '2026-02-04',
+  }
+  await page.route('**/api/members/DEV002', (route) =>
+    route.fulfill({
+      json: {
+        ...senator,
+        terms: [],
+        partyHistory: [],
+        sponsoredBills: [
+          bill,
+          {
+            ...bill,
+            congress: 101,
+            billType: 'HJRES',
+            billNumber: '7',
+            title: 'Fictional Resolution',
+            policyArea: null,
+            latestAction: null,
+            latestActionDate: null,
+          },
+        ],
+      },
+    }),
+  )
+  await page.goto('/?member=DEV002')
+
+  await expect(page.getByRole('link', { name: 'Fictional Test Act' })).toHaveAttribute(
+    'href',
+    'https://www.congress.gov/bill/119th-congress/senate-bill/42',
+  )
+  await expect(page.getByText('Introduced February 3, 2026 · Education')).toBeVisible()
+  await expect(
+    page.getByText('Latest action (February 4, 2026): Referred to a fictional committee.'),
+  ).toBeVisible()
+  await expect(page.getByText('H.J.Res. 7')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Fictional Resolution' })).toHaveAttribute(
+    'href',
+    'https://www.congress.gov/bill/101st-congress/house-joint-resolution/7',
+  )
+})
+
+test('shows when the directory was last updated, or that no update is recorded', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await expect(page.getByRole('contentinfo')).toContainText('has not been recorded')
+
+  await page.route('**/api/refreshes/latest', (route) =>
+    route.fulfill({ json: { completedAt: '2026-12-22T17:00:00Z', memberCount: 538 } }),
+  )
+  await page.reload()
+  await expect(page.getByRole('contentinfo')).toContainText(
+    'Directory last updated December 22, 2026.',
+  )
+})

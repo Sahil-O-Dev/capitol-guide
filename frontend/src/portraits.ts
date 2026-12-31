@@ -1,6 +1,7 @@
 import { webUrl } from './members'
 import type { Member } from './members'
 
+// Photos to try, best first. Portrait moves to the next one when a photo fails to load.
 interface PortraitOption {
   url: string
   source: 'congress-original' | 'archive' | 'saved'
@@ -36,7 +37,8 @@ export function portraitOptions(member: Member): PortraitOption[] {
 
 export function initialPortraitIndex(member: Member, options: PortraitOption[]) {
   const selected = selectedUrls.get(portraitKey(member))
-  return Math.max(0, options.findIndex((option) => option.url === selected))
+  const index = options.findIndex((option) => option.url === selected)
+  return Math.max(0, index)
 }
 
 export function rememberPortrait(member: Member, url: string) {

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { displayName } from './members'
-import { initialPortraitIndex, portraitOptions, rememberPortrait } from './profilePortrait'
 import type { Member } from './members'
+import { initialPortraitIndex, portraitOptions, rememberPortrait } from './portraits'
 
 function Placeholder() {
   return (
@@ -39,6 +39,7 @@ export default function Portrait({
       }}
       onLoad={(event) => {
         const pixels = event.currentTarget.naturalWidth
+
         // Some Congress.gov originals are themselves thumbnails.
         if (
           photo.source === 'congress-original' &&
@@ -58,6 +59,8 @@ export default function Portrait({
   )
 
   if (!profile) return portrait
+
+  // The API sometimes wraps the credit in an HTML link. Show only its text.
   const savedCredit = member.imageAttribution?.replace(/<\/?a\b[^>]*>/gi, '').trim()
   return (
     <figure>

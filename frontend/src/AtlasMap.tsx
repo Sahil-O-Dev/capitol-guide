@@ -14,6 +14,7 @@ const labelOffsets: Record<string, [number, number]> = {
 
 export default function AtlasMap({ onSelect }: { onSelect: (state: string) => void }) {
   const [hovered, setHovered] = useState('')
+
   return (
     <figure className="atlas" aria-label="Interactive United States map">
       <svg
