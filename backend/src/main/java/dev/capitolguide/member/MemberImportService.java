@@ -1,8 +1,11 @@
 package dev.capitolguide.member;
 
+import dev.capitolguide.refresh.DataRefresh;
+import dev.capitolguide.refresh.DataRefreshRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -17,16 +20,19 @@ public class MemberImportService
     private final MemberTermRepository memberTermRepository;
     private final MemberPartyHistoryRepository memberPartyHistoryRepository;
     private final SponsoredBillRepository sponsoredBillRepository;
+    private final DataRefreshRepository dataRefreshRepository;
 
     public MemberImportService(MemberRepository memberRepository,
                                MemberTermRepository memberTermRepository,
                                MemberPartyHistoryRepository memberPartyHistoryRepository,
-                               SponsoredBillRepository sponsoredBillRepository)
+                               SponsoredBillRepository sponsoredBillRepository,
+                               DataRefreshRepository dataRefreshRepository)
     {
         this.memberRepository = memberRepository;
         this.memberTermRepository = memberTermRepository;
         this.memberPartyHistoryRepository = memberPartyHistoryRepository;
         this.sponsoredBillRepository = sponsoredBillRepository;
+        this.dataRefreshRepository = dataRefreshRepository;
     }
 
     /**
@@ -48,6 +54,8 @@ public class MemberImportService
         memberTermRepository.saveAll(prepared.terms());
         memberPartyHistoryRepository.saveAll(prepared.partyHistory());
         sponsoredBillRepository.saveAll(prepared.sponsoredBills());
+
+        dataRefreshRepository.save(new DataRefresh(Instant.now(), prepared.members().size()));
     }
 
     private Set<String> requireUniqueIds(List<Member> members)

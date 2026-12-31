@@ -1,5 +1,7 @@
 package dev.capitolguide.member;
 
+import dev.capitolguide.refresh.DataRefresh;
+import dev.capitolguide.refresh.DataRefreshRepository;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -10,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -32,6 +35,9 @@ class MemberImportServiceTest {
 
     @Autowired
     private SponsoredBillRepository sponsoredBillRepository;
+
+    @Autowired
+    private DataRefreshRepository dataRefreshRepository;
 
     @Autowired
     private EntityManager entityManager;
@@ -60,8 +66,9 @@ class MemberImportServiceTest {
     }
 
     @Test
-    void refreshReplacesSponsoredBills() {
+    void refreshReplacesSponsoredBillsAndRecordsWhenItFinished() {
         String id = "DEV_BILLS";
+        Instant before = Instant.now().truncatedTo(ChronoUnit.MILLIS);
         memberImportService.saveMembers(withBill(fictionalMember(id), "1"));
         entityManager.flush();
         entityManager.clear();
@@ -75,6 +82,10 @@ class MemberImportServiceTest {
         assertEquals(List.of("2"), bills.stream().map(SponsoredBill::getBillNumber).toList());
         assertEquals("Fictional Test Act", bills.getFirst().getTitle());
         assertEquals(LocalDate.parse("2026-02-03"), bills.getFirst().getIntroducedDate());
+
+        DataRefresh latest = dataRefreshRepository.findFirstByOrderByCompletedAtDesc().orElseThrow();
+        assertFalse(latest.getCompletedAt().isBefore(before));
+        assertEquals(1, latest.getMemberCount());
     }
 
     @Test
@@ -106,6 +117,8 @@ class MemberImportServiceTest {
                 withHistory(original, 2021, "Fictional Old Party"),
                 withHistory(fictionalMember(departedId), 2023, "Fictional Departed Party")));
 
+        long refreshesBefore = dataRefreshRepository.count();
+
         try {
             Member changed = fictionalMember(id);
             changed.setName("Fictional Change That Must Roll Back");
@@ -120,6 +133,7 @@ class MemberImportServiceTest {
             assertHistory(id, 2021, "Fictional Old Party");
             assertTrue(memberRepository.existsById(departedId));
             assertHistory(departedId, 2023, "Fictional Departed Party");
+            assertEquals(refreshesBefore, dataRefreshRepository.count());
         } finally {
             memberTermRepository.deleteAll(
                     memberTermRepository.findByMember_BioguideIdOrderByStartYearAscIdAsc(departedId));
