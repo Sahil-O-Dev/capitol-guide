@@ -10,24 +10,38 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.HttpClientErrorException;
 
+import java.io.IOException;
+import java.time.Duration;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.springframework.test.web.client.ExpectedCount.once;
+import static org.springframework.test.web.client.ExpectedCount.times;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withException;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withForbiddenRequest;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withTooManyRequests;
 
 class CongressApiClientTest
 {
+    private static final String BASE_URL = "https://api.congress.gov/v3";
+    private static final String FIRST_PAGE = BASE_URL + "/member?currentMember=true&format=json&limit=250&offset=0";
+
+    private static CongressApiClient newClient(String apiKey, RestClient.Builder builder)
+    {
+        return new CongressApiClient(apiKey, BASE_URL, Duration.ZERO, builder);
+    }
+
     @Test
     void requiresAnApiKeyOnlyWhenFetchingSourceRecords()
     {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-        CongressApiClient client = new CongressApiClient("", builder);
+        CongressApiClient client = newClient("", builder);
 
         assertThrows(IllegalStateException.class, () -> client.fetchMembers(0));
         assertThrows(IllegalStateException.class, () -> client.fetchDetailMember("DEV_DETAIL001"));
@@ -41,7 +55,7 @@ class CongressApiClientTest
         {
             RestClient.Builder builder = RestClient.builder();
             MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-            CongressApiClient client = new CongressApiClient("test-key", builder);
+            CongressApiClient client = newClient("test-key", builder);
 
             server.expect(requestTo("https://api.congress.gov/v3/member/DEV_DETAIL001?format=json"))
                     .andRespond(withSuccess(body, MediaType.APPLICATION_JSON));
@@ -59,7 +73,7 @@ class CongressApiClientTest
     {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-        CongressApiClient client = new CongressApiClient("test-key", builder);
+        CongressApiClient client = newClient("test-key", builder);
 
         server.expect(requestTo("https://api.congress.gov/v3/member/DEV_DETAIL001?format=json"))
                 .andRespond(withSuccess("""
@@ -140,7 +154,7 @@ class CongressApiClientTest
 
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
 
-        CongressApiClient client = new CongressApiClient("test-key", builder);
+        CongressApiClient client = newClient("test-key", builder);
 
         server.expect(requestTo("https://api.congress.gov/v3/member?currentMember=true&format=json&limit=250&offset=0"))
                 .andRespond(withSuccess("""
@@ -172,7 +186,7 @@ class CongressApiClientTest
 
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
 
-        CongressApiClient client = new CongressApiClient("test-key", builder);
+        CongressApiClient client = newClient("test-key", builder);
 
         server.expect(requestTo("https://api.congress.gov/v3/member?currentMember=true&format=json&limit=250&offset=0"))
                 .andRespond(withSuccess("""
@@ -216,13 +230,13 @@ class CongressApiClientTest
     }
 
     @Test
-    void failsWhenSecondPageFails()
+    void failsWhenSecondPageKeepsFailing()
     {
         RestClient.Builder builder = RestClient.builder();
 
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
 
-        CongressApiClient client = new CongressApiClient("test-key", builder);
+        CongressApiClient client = newClient("test-key", builder);
 
         server.expect(requestTo("https://api.congress.gov/v3/member?currentMember=true&format=json&limit=250&offset=0"))
                 .andRespond(withSuccess("""
@@ -240,7 +254,7 @@ class CongressApiClientTest
                         }
                         """, MediaType.APPLICATION_JSON));
 
-        server.expect(requestTo("https://api.congress.gov/v3/member?currentMember=true&format=json&limit=250&offset=250"))
+        server.expect(times(4), requestTo("https://api.congress.gov/v3/member?currentMember=true&format=json&limit=250&offset=250"))
                 .andRespond(withServerError());
 
         assertThrows(HttpServerErrorException.class,
@@ -250,15 +264,15 @@ class CongressApiClientTest
     }
 
     @Test
-    void failsWhenRateLimited()
+    void failsWhenRateLimitOutlastsTheRetries()
     {
         RestClient.Builder builder = RestClient.builder();
 
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
 
-        CongressApiClient client = new CongressApiClient("test-key", builder);
+        CongressApiClient client = newClient("test-key", builder);
 
-        server.expect(requestTo("https://api.congress.gov/v3/member?currentMember=true&format=json&limit=250&offset=0"))
+        server.expect(times(4), requestTo(FIRST_PAGE))
                 .andRespond(withTooManyRequests());
 
         var error = assertThrows(HttpClientErrorException.class,
@@ -267,5 +281,62 @@ class CongressApiClientTest
         assertEquals(429, error.getStatusCode().value());
 
         server.verify();
+    }
+
+    @Test
+    void retriesATemporaryFailure()
+    {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        CongressApiClient client = newClient("test-key", builder);
+
+        server.expect(requestTo(FIRST_PAGE)).andRespond(withTooManyRequests());
+        server.expect(requestTo(FIRST_PAGE)).andRespond(withException(new IOException("Fictional dropped connection")));
+        server.expect(requestTo(FIRST_PAGE)).andRespond(withSuccess("""
+                {"members": [{"bioguideId": "DEV001"}], "pagination": {"count": 1}}
+                """, MediaType.APPLICATION_JSON));
+
+        assertEquals(1, client.fetchAllMembers().size());
+        server.verify();
+    }
+
+    @Test
+    void doesNotRetryARejectedApiKey()
+    {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        CongressApiClient client = newClient("test-key", builder);
+
+        server.expect(once(), requestTo(FIRST_PAGE)).andRespond(withForbiddenRequest());
+
+        assertThrows(HttpClientErrorException.Forbidden.class, client::fetchAllMembers);
+        server.verify();
+    }
+
+    @Test
+    void rejectsAMemberListThatIsIncompleteOrMissing()
+    {
+        List<String> bodies = List.of(
+                "{}",
+                """
+                {"members": [{"bioguideId": "DEV001"}]}
+                """,
+                """
+                {"members": [{"bioguideId": "DEV001"}], "pagination": {}}
+                """,
+                """
+                {"members": [{"bioguideId": "DEV001"}], "pagination": {"count": 537}}
+                """);
+
+        for (String body : bodies)
+        {
+            RestClient.Builder builder = RestClient.builder();
+            MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+            CongressApiClient client = newClient("test-key", builder);
+            server.expect(requestTo(FIRST_PAGE)).andRespond(withSuccess(body, MediaType.APPLICATION_JSON));
+
+            assertThrows(IllegalStateException.class, client::fetchAllMembers);
+            server.verify();
+        }
     }
 }

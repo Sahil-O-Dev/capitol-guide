@@ -1,30 +1,95 @@
 package dev.capitolguide.congress;
 
-import dev.capitolguide.congress.dto.MemberDetailDto;
 import dev.capitolguide.congress.dto.MemberDetailResponseDto;
 import dev.capitolguide.congress.dto.MemberListResponseDto;
 import dev.capitolguide.congress.dto.MemberSummaryDto;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.retry.RetryPolicy;
+import org.springframework.core.retry.RetryTemplate;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Reads member records from the Congress.gov API. Only the importer calls it; visitors are served from our database.
+ */
 @Component
 public class CongressApiClient
 {
+    /** The largest page Congress.gov returns. */
     private static final int PAGE_SIZE = 250;
+    private static final int MAX_RETRIES = 3;
 
     private final String apiKey;
     private final RestClient restClient;
+    private final RetryTemplate retryTemplate;
 
-    public CongressApiClient(@Value("${CONGRESS_API_KEY:}") String apiKey, RestClient.Builder builder)
+    public CongressApiClient(@Value("${CONGRESS_API_KEY:}") String apiKey,
+                             @Value("${congress.api.base-url}") String baseUrl,
+                             @Value("${congress.api.retry-delay}") Duration retryDelay,
+                             RestClient.Builder builder)
     {
         this.apiKey = apiKey;
-        this.restClient = builder
-                .baseUrl("https://api.congress.gov/v3")
-                .build();
+        this.restClient = builder.baseUrl(baseUrl).build();
+        this.retryTemplate = new RetryTemplate(retryTemporaryFailures(retryDelay));
+    }
+
+    public List<MemberSummaryDto> fetchAllMembers()
+    {
+        int offset = 0;
+        MemberListResponseDto page = fetchMembers(offset);
+        List<MemberSummaryDto> allMembers = new ArrayList<>(page.getMembers());
+
+        while (page.getPagination().getNext() != null)
+        {
+            offset += PAGE_SIZE;
+            page = fetchMembers(offset);
+            allMembers.addAll(page.getMembers());
+        }
+
+        requireCompleteList(allMembers.size(), page.getPagination().getCount());
+        return allMembers;
+    }
+
+    public MemberListResponseDto fetchMembers(int offset)
+    {
+        MemberListResponseDto response = get(MemberListResponseDto.class,
+                "/member?currentMember=true&format=json&limit={limit}&offset={offset}", PAGE_SIZE, offset);
+
+        if (response == null || response.getMembers() == null || response.getPagination() == null)
+        {
+            throw new IllegalStateException("Congress.gov returned no member list at offset " + offset);
+        }
+        return response;
+    }
+
+    public MemberDetailResponseDto fetchDetailMember(String bioguideId)
+    {
+        MemberDetailResponseDto response = get(MemberDetailResponseDto.class,
+                "/member/{bioguideId}?format=json", bioguideId);
+
+        if (response == null || response.getMember() == null)
+        {
+            throw new IllegalStateException("Congress.gov returned no member details for ID " + bioguideId);
+        }
+        return response;
+    }
+
+    private <T> T get(Class<T> responseType, String uri, Object... uriVariables)
+    {
+        String key = requireApiKey();
+
+        return retryTemplate.invoke(() -> restClient.get()
+                .uri(uri, uriVariables)
+                .header("X-Api-Key", key)
+                .retrieve()
+                .body(responseType));
     }
 
     private String requireApiKey()
@@ -36,44 +101,31 @@ public class CongressApiClient
         return apiKey;
     }
 
-    public MemberListResponseDto fetchMembers(int offset)
+    /**
+     * Retries rate limiting, server errors and connection problems, doubling the delay each time.
+     * Other failures, such as a rejected API key, would fail again, so they are reported immediately.
+     */
+    private static RetryPolicy retryTemporaryFailures(Duration initialDelay)
     {
-        return restClient.get()
-                .uri("/member?currentMember=true&format=json&limit={limit}&offset={offset}", PAGE_SIZE, offset)
-                .header("X-Api-Key", requireApiKey())
-                .retrieve()
-                .body(MemberListResponseDto.class);
+        return RetryPolicy.builder()
+                .maxRetries(MAX_RETRIES)
+                .delay(initialDelay)
+                .multiplier(2)
+                .includes(HttpClientErrorException.TooManyRequests.class,
+                        HttpServerErrorException.class,
+                        ResourceAccessException.class)
+                .build();
     }
 
-    public List<MemberSummaryDto> fetchAllMembers()
+    /**
+     * An import removes saved members that are missing from this list, so a partial list must never be accepted.
+     */
+    private static void requireCompleteList(int received, Integer expected)
     {
-        int offset = 0;
-        MemberListResponseDto response = fetchMembers(offset);
-        List<MemberSummaryDto> allMembers = new ArrayList<>(response.getMembers());
-
-        while(response.getPagination().getNext() != null)
+        if (expected == null || received != expected)
         {
-            offset += PAGE_SIZE;
-            response = fetchMembers(offset);
-            allMembers.addAll(response.getMembers());
+            throw new IllegalStateException(
+                    "Congress.gov returned " + received + " members but reported " + expected);
         }
-
-        return allMembers;
-    }
-
-    public MemberDetailResponseDto fetchDetailMember(String bioguideId)
-    {
-        MemberDetailResponseDto response = restClient.get()
-                .uri("https://api.congress.gov/v3/member/{bioguideId}?format=json", bioguideId)
-                .header("X-Api-Key", requireApiKey())
-                .retrieve()
-                .body(MemberDetailResponseDto.class);
-
-        if (response == null || response.getMember() == null)
-        {
-            throw new IllegalStateException("Congress.gov returned no member details for ID " + bioguideId);
-        }
-
-        return response;
     }
 }
