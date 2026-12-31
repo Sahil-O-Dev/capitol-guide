@@ -14,7 +14,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest(properties = "CONGRESS_API_KEY=unused-test-key")
+@SpringBootTest
 @Transactional
 class MemberImportServiceTest {
     @Autowired

@@ -9,7 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest(properties = "CONGRESS_API_KEY=unused-test-key")
+@SpringBootTest
 @Transactional
 class MemberPartyHistoryTest {
     @Autowired
